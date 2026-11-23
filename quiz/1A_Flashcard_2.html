@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Flashcard Scratch - Logica dei Blocchi</title>
+    <style>
+        :root {
+            --primary-color: #FF8C1A; /* Scratch Orange */
+            --secondary-color: #DB6E00;
+            --bg-color: #fff9f2;
+            --card-bg: #ffffff;
+            --text-color: #333333;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 2rem 1rem;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 2rem;
+            width: 100%;
+        }
+
+        h1 {
+            color: var(--primary-color);
+            margin-bottom: 0.5rem;
+        }
+
+        .flashcard-container {
+            perspective: 1000px;
+            width: 100%;
+            max-width: 650px;
+            height: 350px;
+            margin-bottom: 2rem;
+        }
+
+        .flashcard {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transition: transform 0.6s cubic-bezier(0.4, 0.2, 0.2, 1);
+            transform-style: preserve-3d;
+            cursor: pointer;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.12);
+            border-radius: 12px;
+        }
+
+        .flashcard.flipped {
+            transform: rotateY(180deg);
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 2rem;
+            text-align: center;
+            border-radius: 12px;
+            background-color: var(--card-bg);
+            border: 3px solid var(--primary-color);
+        }
+
+        .card-back {
+            transform: rotateY(180deg);
+            background-color: var(--primary-color);
+            color: white;
+            border-color: var(--secondary-color);
+            overflow-y: auto;
+        }
+
+        .label {
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 1rem;
+            opacity: 0.75;
+            position: absolute;
+            top: 20px;
+            font-weight: bold;
+        }
+
+        .card-back .label {
+            color: #fff3e6;
+        }
+
+        .content {
+            font-size: 1.35rem;
+            line-height: 1.45;
+            font-weight: 500;
+            width: 100%;
+        }
+
+        .card-back .content {
+            font-size: 1.2rem;
+            font-weight: 400;
+        }
+
+        .controls {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+            width: 100%;
+            max-width: 650px;
+            justify-content: space-between;
+        }
+
+        button {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            font-size: 1rem;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            font-weight: bold;
+            flex: 1;
+            max-width: 45%;
+        }
+
+        button:hover {
+            background-color: var(--secondary-color);
+        }
+
+        button:disabled {
+            background-color: #f5cba0;
+            cursor: not-allowed;
+        }
+
+        .progress {
+            font-size: 1.1rem;
+            font-weight: bold;
+            text-align: center;
+            color: var(--secondary-color);
+            min-width: 65px;
+        }
+
+        .instructions {
+            margin-top: 2rem;
+            font-size: 0.9rem;
+            color: #666;
+            text-align: center;
+        }
+
+        /* ----- REGOLE RESPONSIVE PER SMARTPHONE ----- */
+        @media (max-width: 600px) {
+            body {
+                padding: 1rem 0.5rem;
+            }
+
+            h1 {
+                font-size: 1.5rem;
+            }
+
+            header p {
+                font-size: 0.9rem;
+            }
+
+            .flashcard-container {
+                height: 400px;
+                margin-bottom: 1.5rem;
+            }
+
+            .card-face {
+                padding: 1.5rem 1rem;
+            }
+
+            .content {
+                font-size: 1.15rem;
+            }
+
+            .card-back .content {
+                font-size: 1.05rem;
+            }
+
+            button {
+                padding: 12px 10px;
+                font-size: 0.9rem;
+            }
+
+            .progress {
+                font-size: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Ripasso Scratch</h1>
+        <p>La logica dei blocchi: Eventi, Movimento, Controllo, Variabili e Operatori</p>
+    </header>
+
+    <div class="flashcard-container" onclick="flipCard()">
+        <div class="flashcard" id="flashcard">
+            <div class="card-face card-front">
+                <span class="label">Domanda</span>
+                <div class="content" id="question-text">Caricamento...</div>
+            </div>
+            <div class="card-face card-back">
+                <span class="label">Risposta</span>
+                <div class="content" id="answer-text">Caricamento...</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button id="prev-btn" onclick="prevCard()">&#8592; Precedente</button>
+        <div class="progress" id="progress-text">1 / 20</div>
+        <button id="next-btn" onclick="nextCard()">Successiva &#8594;</button>
+    </div>
+
+    <div class="instructions">
+        Tocca la carta per girarla e vedere la risposta.
+    </div>
+
+    <script>
+        const cardsData = [
+            { q: "A cosa serve il blocco 'quando si clicca sulla bandierina verde' (categoria Eventi)?", a: "È il blocco di avvio principale: fa partire l'esecuzione di tutti i blocchi collegati sotto di esso nel momento in cui si avvia il progetto." },
+            { q: "Perché è buona norma inserire un blocco 'vai a x: ... y: ...' subito dopo la bandierina verde?", a: "Serve a inizializzare (resettare) la posizione di partenza dello sprite all'inizio di ogni esecuzione, evitando che parta dal punto in cui si era fermato in precedenza." },
+            { q: "Come influisce il segno del numero (positivo o negativo) nel blocco 'cambia x di ...'?", a: "L'asse X gestisce il movimento orizzontale: un valore positivo (es. 10) sposta lo sprite verso destra, mentre un valore negativo (es. -10) lo sposta verso sinistra." },
+            { q: "Qual è l'effetto del blocco 'cambia y di ...' con un valore negativo inserito dentro un ciclo 'per sempre'?", a: "L'asse Y gestisce il movimento verticale: diminuendo costantemente la coordinata Y si simula la caduta verso il basso (effetto gravità)." },
+            { q: "Come si modifica la velocità di caduta di uno sprite usando il blocco 'cambia y di ...'?", a: "Variando il valore numerico: un numero negativo più lontano dallo zero (es. -7 rispetto a -5) fa spostare lo sprite di più pixel a ogni ciclo, rendendolo più veloce." },
+            { q: "A cosa serve il blocco 'per sempre' (categoria Controllo)?", a: "È un ciclo infinito che ripete continuamente le istruzioni al suo interno finché il programma non viene interrotto." },
+            { q: "Perché i blocchi 'se <tasto [...] premuto?> allora' devono essere inseriti dentro un ciclo 'per sempre'?", a: "Perché senza il 'per sempre' il programma controllerebbe se il tasto è premuto una sola volta all'avvio (in una frazione di secondo) e poi smetterebbe di ascoltare la tastiera." },
+            { q: "Qual è la differenza tra i blocchi 'porta [Variabile] a ...' e 'cambia [Variabile] di ...'?", a: "'porta a' imposta un valore fisso sovrascrivendo quello precedente (usato per iniziare o azzerare), mentre 'cambia di' somma o sottrae una quantità al valore attuale." },
+            { q: "Cosa significa creare una variabile 'per tutti gli sprite'?", a: "Significa creare una variabile globale, il cui valore può essere letto e modificato contemporaneamente da qualsiasi sprite e dallo sfondo." },
+            { q: "Come si fa a sottrarre un valore a una variabile in Scratch (ad esempio per un conto alla rovescia o una penalità)?", a: "Si utilizza il blocco 'cambia [Variabile] di ...' inserendo un numero negativo (es. -1)." },
+            { q: "A cosa serve inserire il blocco 'numero a caso tra ... e ...' (Operatori) nella coordinata X di un blocco 'vai a'?", a: "Serve a far apparire lo sprite in una posizione orizzontale sempre diversa e imprevedibile all'interno dell'intervallo scelto." },
+            { q: "Cosa controlla logicamente la condizione 'se <posizione y < -170> allora'?", a: "Verifica se lo sprite ha superato una certa soglia vicino al bordo inferiore dello schermo (usando 'posizione y' e l'operatore minore di), così da attivare un'azione come il reset in alto." },
+            { q: "A cosa serve il blocco sensore 'sta toccando [...]?'?", a: "Rileva le collisioni: restituisce 'vero' nel momento in cui lo sprite entra in contatto con un altro sprite specifico (o bordo/puntatore), permettendo di attivare reazioni tramite un blocco 'se'." },
+            { q: "Qual è la particolarità del blocco 'riproduci suono [...] e attendi la fine' rispetto al flusso dello script?", a: "Mette in pausa l'esecuzione dei blocchi successivi di quello script finché la riproduzione del file audio non è terminata del tutto." },
+            { q: "Come funziona il ciclo 'ripeti fino a quando <...>' (categoria Controllo)?", a: "Ripete le istruzioni al suo interno finché la condizione inserita nell'esagono non diventa vera; a quel punto esce dal ciclo ed esegue i blocchi sottostanti." },
+            { q: "Qual è la differenza principale tra il ciclo 'per sempre' e il ciclo 'ripeti fino a quando <...>'?", a: "Il 'per sempre' non ha una condizione di uscita e gira all'infinito, mentre 'ripeti fino a quando' si arresta automaticamente al verificarsi di una condizione precisa (es. Tempo = 0)." },
+            { q: "Come si costruisce logicamente un timer (conto alla rovescia) usando i blocchi di Controllo e Variabili?", a: "Si imposta la variabile al tempo iniziale ('porta a'), poi dentro un 'ripeti fino a quando <Tempo = 0>' si inseriscono un 'attendi 1 secondi' e un 'cambia [Tempo] di -1'." },
+            { q: "Cosa succederebbe a un timer se si dimenticasse il blocco 'attendi 1 secondi' dentro il ciclo?", a: "Il computer eseguirebbe il ciclo alla massima velocità, portando la variabile a 0 quasi istantaneamente invece di scalare un'unità al secondo." },
+            { q: "A cosa serve il blocco 'ferma [tutto]' e dove va posizionato rispetto a un ciclo 'ripeti fino a quando'?", a: "Interrompe immediatamente tutti gli script attivi nel progetto; va posizionato fuori e sotto il ciclo, così che venga eseguito solo quando la condizione di fine è stata raggiunta." },
+            { q: "Perché uno script di gestione generale (come un timer) viene spesso inserito nello Sfondo invece che in uno sprite?", a: "Perché lo Sfondo è sempre presente e non legato a un singolo personaggio; inserirvi la logica globale mantiene il codice più ordinato e facile da trovare." }
+        ];
+
+        let currentIndex = 0;
+        const flashcard = document.getElementById('flashcard');
+        const questionText = document.getElementById('question-text');
+        const answerText = document.getElementById('answer-text');
+        const progressText = document.getElementById('progress-text');
+        const prevBtn = document.getElementById('prev-btn');
+        const nextBtn = document.getElementById('next-btn');
+
+        function updateCard() {
+            if (flashcard.classList.contains('flipped')) {
+                flashcard.classList.remove('flipped');
+                setTimeout(() => {
+                    populateText();
+                }, 300);
+            } else {
+                populateText();
+            }
+        }
+
+        function populateText() {
+            questionText.textContent = cardsData[currentIndex].q;
+            answerText.textContent = cardsData[currentIndex].a;
+            progressText.textContent = `${currentIndex + 1} / ${cardsData.length}`;
+            
+            prevBtn.disabled = currentIndex === 0;
+            nextBtn.disabled = currentIndex === cardsData.length - 1;
+        }
+
+        function flipCard() {
+            flashcard.classList.toggle('flipped');
+        }
+
+        function nextCard() {
+            if (currentIndex < cardsData.length - 1) {
+                currentIndex++;
+                updateCard();
+            }
+        }
+
+        function prevCard() {
+            if (currentIndex > 0) {
+                currentIndex--;
+                updateCard();
+            }
+        }
+
+        updateCard();
+    </script>
+</body>
+</html>
