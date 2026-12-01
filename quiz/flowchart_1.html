@@ -1,0 +1,1345 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Laboratorio Interattivo di Flowchart</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            canvas: '#F8FAFC',
+            warm: '#FAFAF9',
+            ink: '#0F172A',
+            primary: '#4F46E5',
+          },
+          boxShadow: {
+            soft: '0 4px 20px -2px rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(15, 23, 42, 0.04)',
+            card: '0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03)',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Stili di base e micro-interazioni */
+    body {
+      background-color: #F8FAFC;
+      color: #0F172A;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Griglia puntinata sottile per l'area di lavoro del flowchart */
+    .flowchart-canvas-bg {
+      background-color: #FAFAF9;
+      background-image: radial-gradient(#CBD5E1 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+
+    /* Stili per i blocchi trascinabili */
+    .fc-block {
+      position: relative;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: grab;
+      transition: transform 0.16s ease, filter 0.16s ease;
+      touch-action: manipulation;
+    }
+
+    .fc-block:active {
+      cursor: grabbing;
+    }
+
+    .fc-block:hover {
+      transform: translateY(-2px);
+      filter: drop-shadow(0 6px 10px rgba(15, 23, 42, 0.10));
+    }
+
+    .fc-block.is-dragging {
+      opacity: 0.45;
+      transform: scale(0.97);
+    }
+
+    .fc-block.is-selected {
+      outline: 3px solid #4F46E5;
+      outline-offset: 4px;
+      border-radius: 12px;
+      transform: translateY(-2px) scale(1.02);
+    }
+
+    /* Slot di destinazione neutri */
+    .fc-slot {
+      position: relative;
+      transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .fc-slot.is-dragover {
+      transform: scale(1.03);
+      background-color: #EEF2FF !important;
+      border-color: #4F46E5 !important;
+      box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.15);
+    }
+
+    .fc-slot.slot-correct {
+      border-color: #10B981 !important;
+      background-color: #ECFDF5 !important;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+    }
+
+    .fc-slot.slot-wrong {
+      border-color: #F43F5E !important;
+      background-color: #FFF1F2 !important;
+      box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.18);
+    }
+
+    .fc-slot.slot-hint {
+      border-color: #F59E0B !important;
+      background-color: #FFFBEB !important;
+      box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.25);
+      animation: pulseHint 1.2s ease-in-out 2;
+    }
+
+    @keyframes pulseHint {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.04); }
+    }
+
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .animate-fade-in {
+      animation: fadeSlideIn 0.22s ease-out forwards;
+    }
+
+    /* Pulsante rimuovi blocco nello slot */
+    .remove-btn {
+      opacity: 0;
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+
+    .fc-slot:hover .remove-btn,
+    .fc-slot:focus-within .remove-btn {
+      opacity: 1;
+    }
+
+    @media (hover: none) {
+      .remove-btn {
+        opacity: 0.95;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ==================== HEADER ==================== -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-card">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <!-- Titolo e sottotitolo -->
+        <div class="flex items-start sm:items-center gap-3.5">
+          <div class="w-11 h-11 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <rect x="8" y="2.5" width="8" height="4" rx="2" />
+              <path d="M12 6.5v3" />
+              <polygon points="12,9.5 17,13 12,16.5 7,13" />
+              <path d="M12 16.5v2" />
+              <rect x="8" y="18.5" width="8" height="3.5" rx="1.75" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
+              Laboratorio Interattivo di Flowchart
+            </h1>
+            <p class="text-sm text-slate-500 mt-0.5">
+              Sequenza, Selezione, Ciclo WHILE e Ciclo FOR — Trascina o clicca i blocchi per completare gli algoritmi
+            </p>
+          </div>
+        </div>
+
+        <!-- Indicatore di progresso globale -->
+        <div class="flex items-center gap-4 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 self-start md:self-auto">
+          <div class="min-w-[155px]">
+            <div class="flex items-center justify-between text-xs font-semibold text-slate-600 mb-1.5">
+              <span>Progresso</span>
+              <span id="progress-text" class="text-indigo-600 font-bold">0 / 4 completati</span>
+            </div>
+            <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+              <div id="progress-bar" class="h-full bg-indigo-600 rounded-full transition-all duration-500 ease-out" style="width: 0%;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Legenda compatta dei 4 simboli standard -->
+      <div class="mt-3.5 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-600">
+        <span class="font-bold uppercase tracking-wider text-slate-400 text-[11px]">Legenda simboli:</span>
+
+        <div class="flex items-center gap-2">
+          <svg class="w-9 h-5 shrink-0" viewBox="0 0 40 22">
+            <rect x="1.5" y="1.5" width="37" height="19" rx="9.5" fill="#F0FDFA" stroke="#0D9488" stroke-width="2" />
+          </svg>
+          <span><strong class="text-slate-800">Terminatore</strong> (Inizio / Fine)</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <svg class="w-9 h-5 shrink-0" viewBox="0 0 42 22">
+            <polygon points="8,1.5 40.5,1.5 34,20.5 1.5,20.5" fill="#EFF6FF" stroke="#2563EB" stroke-width="2" stroke-linejoin="round" />
+          </svg>
+          <span><strong class="text-slate-800">Input / Output</strong> (Leggi / Stampa)</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <svg class="w-9 h-5 shrink-0" viewBox="0 0 40 22">
+            <rect x="1.5" y="1.5" width="37" height="19" rx="3" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2" />
+          </svg>
+          <span><strong class="text-slate-800">Elaborazione</strong> (Calcoli / Assegnazioni)</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <svg class="w-9 h-5 shrink-0" viewBox="0 0 40 22">
+            <polygon points="20,1.5 38.5,11 20,20.5 1.5,11" fill="#FFFBEB" stroke="#D97706" stroke-width="2" stroke-linejoin="round" />
+          </svg>
+          <span><strong class="text-slate-800">Decisione</strong> (Condizione Sì/No)</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- Navigazione Tab dei 4 Esercizi -->
+    <nav aria-label="Seleziona esercizio" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6" id="exercise-tabs">
+      <!-- Generati dinamicamente via JS -->
+    </nav>
+
+    <!-- Scheda descrittiva dell'esercizio corrente -->
+    <section class="bg-white border border-slate-200 rounded-2xl p-5 shadow-card mb-6">
+      <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2.5 mb-1.5">
+            <span id="ex-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100">
+              Esercizio 1
+            </span>
+            <span id="ex-objective" class="text-xs font-medium text-slate-500">
+              Struttura sequenziale
+            </span>
+          </div>
+          <h2 id="ex-title" class="text-lg sm:text-xl font-bold text-slate-900">
+            Area del Rettangolo
+          </h2>
+          <p id="ex-description" class="text-sm text-slate-600 mt-1 max-w-3xl">
+            Descrizione dell'esercizio...
+          </p>
+        </div>
+
+        <!-- Pulsanti di controllo didattici -->
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button id="btn-verify" type="button"
+            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-sm font-semibold shadow-sm transition-colors">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+            Verifica
+          </button>
+
+          <button id="btn-hint" type="button"
+            class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-sm font-semibold transition-colors">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+            </svg>
+            Suggerimento
+          </button>
+
+          <button id="btn-pseudocode" type="button"
+            class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-sm font-semibold transition-colors">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+            </svg>
+            <span id="btn-pseudocode-label">Mostra Pseudocodice</span>
+          </button>
+
+          <button id="btn-reset" type="button"
+            class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-semibold transition-colors">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            Azzera
+          </button>
+        </div>
+      </div>
+
+      <!-- Pannello Pseudocodice opzionale (nascosto di default) -->
+      <div id="pseudocode-panel" class="hidden mt-4 rounded-xl bg-slate-900 text-slate-100 p-4 border border-slate-800 animate-fade-in">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-300">Pseudocodice di supporto</span>
+          <span class="text-[11px] text-slate-400">Osserva la corrispondenza con i blocchi</span>
+        </div>
+        <pre id="pseudocode-content" class="font-mono text-xs sm:text-sm leading-relaxed overflow-x-auto text-slate-100"></pre>
+      </div>
+
+      <!-- Area Feedback / Messaggi (nascosta di default) -->
+      <div id="feedback-banner" class="hidden mt-4 rounded-xl px-4 py-3 text-sm font-medium border animate-fade-in"></div>
+    </section>
+
+    <!-- Area di Lavoro a 2 Colonne -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Colonna Sinistra: Blocchi Disponibili -->
+      <aside class="lg:col-span-4 bg-white border border-slate-200 rounded-2xl p-5 shadow-card lg:sticky lg:top-36">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-slate-700">
+            Blocchi disponibili
+          </h3>
+          <span id="bank-count" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+            0 rimasti
+          </span>
+        </div>
+        <p class="text-xs text-slate-500 mb-4 leading-relaxed">
+          Trascina un blocco in uno slot del diagramma, oppure <strong>clicca un blocco</strong> e poi <strong>clicca lo slot</strong>. Clicca <strong>&times;</strong> sullo slot per rimuoverlo.
+        </p>
+
+        <!-- Contenitore dei blocchi nel banco (funge anche da dropzone) -->
+        <div id="blocks-bank"
+          class="min-h-[160px] rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/70 p-4 flex flex-col items-center justify-center gap-3.5 transition-colors">
+          <!-- Blocchi renderizzati via JS -->
+        </div>
+      </aside>
+
+      <!-- Colonna Destra: Area Flowchart -->
+      <section class="lg:col-span-8 bg-white border border-slate-200 rounded-2xl shadow-card overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-slate-700">
+            Area Flowchart
+          </h3>
+          <span class="text-xs text-slate-400 font-medium">
+            Segui la direzione delle frecce
+          </span>
+        </div>
+
+        <!-- Canvas del Flowchart con layer SVG dinamico per le frecce -->
+        <div class="p-4 sm:p-8 flowchart-canvas-bg overflow-x-auto">
+          <div id="flowchart-stage" class="relative mx-auto w-full min-w-[320px]">
+            <!-- Layer SVG per frecce ed etichette SÌ/NO -->
+            <svg id="flowchart-svg" class="absolute inset-0 w-full h-full pointer-events-none z-0 overflow-visible">
+              <defs>
+                <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="8.5" refY="3.5" orient="auto">
+                  <polygon points="0 0, 10 3.5, 0 7" fill="#64748B" />
+                </marker>
+                <marker id="arrowhead-yes" markerWidth="10" markerHeight="7" refX="8.5" refY="3.5" orient="auto">
+                  <polygon points="0 0, 10 3.5, 0 7" fill="#059669" />
+                </marker>
+                <marker id="arrowhead-no" markerWidth="10" markerHeight="7" refX="8.5" refY="3.5" orient="auto">
+                  <polygon points="0 0, 10 3.5, 0 7" fill="#E11D48" />
+                </marker>
+              </defs>
+              <g id="svg-connectors-layer"></g>
+            </svg>
+
+            <!-- Layer HTML per gli slot del flowchart -->
+            <div id="flowchart-slots-layer" class="relative z-10">
+              <!-- Generato dinamicamente in base all'esercizio -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- ==================== FOOTER ==================== -->
+  <footer class="mt-auto py-5 border-t border-slate-200 bg-white text-center text-xs text-slate-400">
+    Laboratorio didattico sui diagrammi di flusso &bull; Pensato per PC, LIM e Tablet
+  </footer>
+
+  <!-- ==================== JAVASCRIPT ==================== -->
+  <script>
+    /**
+     * DEFINIZIONE DEI 4 ESERCIZI PROGRESSIVI
+     * Nota: ogni blocco ha un `matchKey` logico (es. "io:Leggi Password") usato dalla validazione
+     * così eventuali blocchi identici (come i due "Leggi Password" nel ciclo WHILE) sono intercambiabili.
+     */
+    const EXERCISES = [
+      {
+        id: 'ex1',
+        number: 1,
+        tabTitle: 'Area del Rettangolo',
+        shortType: 'Sequenza',
+        objective: 'Obiettivo: Struttura sequenziale lineare (Input → Elaborazione → Output)',
+        title: 'Esercizio 1 — Sequenza: Area del Rettangolo',
+        description: 'Calcola e stampa l\'area di un rettangolo conoscendo base e altezza. Ordina i 5 blocchi dall\'alto verso il basso.',
+        layoutType: 'sequence',
+        pseudocode:
+`INIZIO
+  LEGGI Base, Altezza
+  Area ← Base × Altezza
+  STAMPA Area
+FINE`,
+        slots: [
+          { id: 's1', number: 1, hint: 'Ogni diagramma di flusso parte sempre dal terminatore di apertura.', correctBlockId: 'b1' },
+          { id: 's2', number: 2, hint: 'Prima di calcolare l\'area devi acquisire i dati in ingresso (Input).', correctBlockId: 'b2' },
+          { id: 's3', number: 3, hint: 'Usa il blocco di elaborazione per moltiplicare Base per Altezza.', correctBlockId: 'b3' },
+          { id: 's4', number: 4, hint: 'Mostra il risultato del calcolo con un blocco di Output.', correctBlockId: 'b4' },
+          { id: 's5', number: 5, hint: 'Chiudi l\'algoritmo con il terminatore finale.', correctBlockId: 'b5' }
+        ],
+        blocks: [
+          { id: 'b1', type: 'terminator', text: 'INIZIO', isMono: false, matchKey: 'terminator:INIZIO' },
+          { id: 'b2', type: 'io', text: 'Leggi Base, Altezza', isMono: false, matchKey: 'io:Leggi Base, Altezza' },
+          { id: 'b3', type: 'process', text: 'Area = Base × Altezza', isMono: true, matchKey: 'process:Area = Base × Altezza' },
+          { id: 'b4', type: 'io', text: 'Stampa Area', isMono: false, matchKey: 'io:Stampa Area' },
+          { id: 'b5', type: 'terminator', text: 'FINE', isMono: false, matchKey: 'terminator:FINE' }
+        ]
+      },
+      {
+        id: 'ex2',
+        number: 2,
+        tabTitle: 'Esito di una Verifica',
+        shortType: 'Selezione (IF / ELSE)',
+        objective: 'Obiettivo: Struttura condizionale con biforcazione SÌ / NO e ricongiungimento',
+        title: 'Esercizio 2 — Selezione: Esito di una Verifica',
+        description: 'Leggi il voto di uno studente e comunica se è promosso (Voto >= 6) oppure insufficiente, poi termina l\'algoritmo.',
+        layoutType: 'selection',
+        pseudocode:
+`INIZIO
+  LEGGI Voto
+  SE Voto >= 6 ALLORA
+    STAMPA "Promosso"
+  ALTRIMENTI
+    STAMPA "Insufficiente"
+  FINE SE
+FINE`,
+        slots: [
+          { id: 's1', number: 1, hint: 'Inizia l\'algoritmo con il blocco terminatore INIZIO.', correctBlockId: 'b1' },
+          { id: 's2', number: 2, hint: 'Acquisisci in ingresso il voto dello studente.', correctBlockId: 'b2' },
+          { id: 's3', number: 3, hint: 'Qui serve il rombo di decisione per verificare se il voto è sufficiente.', correctBlockId: 'b3' },
+          { id: 's4', number: 4, hint: 'Sul ramo SÌ la condizione Voto >= 6 è vera: stampa l\'esito positivo.', correctBlockId: 'b4' },
+          { id: 's5', number: 5, hint: 'Sul ramo NO la condizione è falsa: stampa l\'esito negativo.', correctBlockId: 'b5' },
+          { id: 's6', number: 6, hint: 'Entrambi i rami convergono nel terminatore FINE.', correctBlockId: 'b6' }
+        ],
+        blocks: [
+          { id: 'b1', type: 'terminator', text: 'INIZIO', isMono: false, matchKey: 'terminator:INIZIO' },
+          { id: 'b2', type: 'io', text: 'Leggi Voto', isMono: false, matchKey: 'io:Leggi Voto' },
+          { id: 'b3', type: 'decision', text: 'Voto >= 6 ?', isMono: true, matchKey: 'decision:Voto >= 6 ?' },
+          { id: 'b4', type: 'io', text: 'Stampa "Promosso"', isMono: false, matchKey: 'io:Stampa "Promosso"' },
+          { id: 'b5', type: 'io', text: 'Stampa "Insufficiente"', isMono: false, matchKey: 'io:Stampa "Insufficiente"' },
+          { id: 'b6', type: 'terminator', text: 'FINE', isMono: false, matchKey: 'terminator:FINE' }
+        ]
+      },
+      {
+        id: 'ex3',
+        number: 3,
+        tabTitle: 'Controllo Password',
+        shortType: 'Ciclo WHILE',
+        objective: 'Obiettivo: Ciclo con controllo in testa (ripete finché la password è errata)',
+        title: 'Esercizio 3 — Ciclo WHILE: Controllo Password',
+        description: 'Chiedi all\'utente di inserire la password e continua a richiederla finché non corrisponde a "1234", poi consenti l\'accesso.',
+        layoutType: 'while_loop',
+        pseudocode:
+`INIZIO
+  LEGGI Password
+  MENTRE Password != "1234" FAI
+    STAMPA "Errata"
+    LEGGI Password
+  FINE MENTRE
+  STAMPA "Accesso consentito"
+FINE`,
+        slots: [
+          { id: 's1', number: 1, hint: 'Avvia l\'algoritmo con il blocco INIZIO.', correctBlockId: 'b1' },
+          { id: 's2', number: 2, hint: 'Prima di entrare nel ciclo WHILE devi leggere la prima password inserita.', correctBlockId: 'b2' },
+          { id: 's3', number: 3, hint: 'Il rombo verifica la condizione di permanenza nel ciclo: Password != "1234" ?.', correctBlockId: 'b3' },
+          { id: 's4', number: 4, hint: 'Sul ramo SÌ (password errata) avvisa prima l\'utente stampando "Errata".', correctBlockId: 'b4' },
+          { id: 's5', number: 5, hint: 'Prima di risalire al controllo, richiedi di nuovo la password all\'utente.', correctBlockId: 'b5' },
+          { id: 's6', number: 6, hint: 'Sul ramo NO la password è corretta: stampa "Accesso consentito".', correctBlockId: 'b6' },
+          { id: 's7', number: 7, hint: 'Concludi il diagramma con il terminatore FINE.', correctBlockId: 'b7' }
+        ],
+        blocks: [
+          { id: 'b1', type: 'terminator', text: 'INIZIO', isMono: false, matchKey: 'terminator:INIZIO' },
+          { id: 'b2', type: 'io', text: 'Leggi Password', isMono: false, matchKey: 'io:Leggi Password' },
+          { id: 'b3', type: 'decision', text: 'Password != "1234" ?', isMono: true, matchKey: 'decision:Password != "1234" ?' },
+          { id: 'b4', type: 'io', text: 'Stampa "Errata"', isMono: false, matchKey: 'io:Stampa "Errata"' },
+          { id: 'b5', type: 'io', text: 'Leggi Password', isMono: false, matchKey: 'io:Leggi Password' },
+          { id: 'b6', type: 'io', text: 'Stampa "Accesso consentito"', isMono: false, matchKey: 'io:Stampa "Accesso consentito"' },
+          { id: 'b7', type: 'terminator', text: 'FINE', isMono: false, matchKey: 'terminator:FINE' }
+        ]
+      },
+      {
+        id: 'ex4',
+        number: 4,
+        tabTitle: 'Numeri da 1 a 5',
+        shortType: 'Ciclo FOR',
+        objective: 'Obiettivo: Ciclo con contatore (inizializzazione, condizione, stampa, incremento)',
+        title: 'Esercizio 4 — Ciclo FOR: Stampa numeri da 1 a 5',
+        description: 'Stampa i numeri da 1 a 5 usando un ciclo con contatore: inizializza i a 1, controlla se i <= 5, stampa i e incrementa i di 1 ad ogni giro.',
+        layoutType: 'for_loop',
+        pseudocode:
+`INIZIO
+  PER i = 1 A 5 PASSO 1 FAI
+    STAMPA i
+  FINE PER
+FINE`,
+        slots: [
+          { id: 's1', number: 1, hint: 'Parti dal terminatore di apertura INIZIO.', correctBlockId: 'b1' },
+          { id: 's2', number: 2, hint: 'Inizializza il contatore prima del ciclo con il blocco i = 1.', correctBlockId: 'b2' },
+          { id: 's3', number: 3, hint: 'Nel rombo controlla se il contatore è ancora entro il limite (i <= 5 ?).', correctBlockId: 'b3' },
+          { id: 's4', number: 4, hint: 'Nel corpo del ciclo (ramo SÌ) stampa prima il valore corrente di i.', correctBlockId: 'b4' },
+          { id: 's5', number: 5, hint: 'Dopo la stampa, incrementa il contatore (i = i + 1) prima di tornare al controllo.', correctBlockId: 'b5' },
+          { id: 's6', number: 6, hint: 'Quando i supera 5 (ramo NO), il ciclo termina e si va a FINE.', correctBlockId: 'b6' }
+        ],
+        blocks: [
+          { id: 'b1', type: 'terminator', text: 'INIZIO', isMono: false, matchKey: 'terminator:INIZIO' },
+          { id: 'b2', type: 'process', text: 'i = 1', isMono: true, matchKey: 'process:i = 1' },
+          { id: 'b3', type: 'decision', text: 'i <= 5 ?', isMono: true, matchKey: 'decision:i <= 5 ?' },
+          { id: 'b4', type: 'io', text: 'Stampa i', isMono: false, matchKey: 'io:Stampa i' },
+          { id: 'b5', type: 'process', text: 'i = i + 1', isMono: true, matchKey: 'process:i = i + 1' },
+          { id: 'b6', type: 'terminator', text: 'FINE', isMono: false, matchKey: 'terminator:FINE' }
+        ]
+      }
+    ];
+
+    /**
+     * STATO DELL'APPLICAZIONE
+     */
+    const state = {
+      currentExIndex: 0,
+      completed: { ex1: false, ex2: false, ex3: false, ex4: false },
+      exercisesState: {},
+      selectedBlockId: null,
+      draggedBlockId: null,
+      validationResults: null,
+      showPseudocode: false
+    };
+
+    function initAllExercisesState() {
+      EXERCISES.forEach(ex => {
+        const placements = {};
+        ex.slots.forEach(s => placements[s.id] = null);
+        state.exercisesState[ex.id] = {
+          placements,
+          bankOrder: shuffleArray(ex.blocks.map(b => b.id))
+        };
+      });
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      if (copy.length > 1 && copy.every((val, idx) => val === arr[idx])) {
+        [copy[0], copy[1]] = [copy[1], copy[0]];
+      }
+      return copy;
+    }
+
+    function getCurrentExercise() {
+      return EXERCISES[state.currentExIndex];
+    }
+
+    function getCurrentExState() {
+      return state.exercisesState[getCurrentExercise().id];
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    /**
+     * VALIDAZIONE LOGICA PER CONTENUTO (gestisce blocchi identici come i due "Leggi Password")
+     */
+    function isSlotCorrect(ex, slotDef, placedBlockId) {
+      if (!placedBlockId) return false;
+      const expectedBlock = ex.blocks.find(b => b.id === slotDef.correctBlockId);
+      const placedBlock = ex.blocks.find(b => b.id === placedBlockId);
+      if (!expectedBlock || !placedBlock) return false;
+      return placedBlock.matchKey === expectedBlock.matchKey;
+    }
+
+    /**
+     * CREAZIONE VISIVA DEI BLOCCHI FLOWCHART (forme SVG autentiche con testo HTML orizzontale)
+     */
+    function createBlockElement(block) {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'fc-block w-full flex items-center justify-center';
+      wrapper.draggable = true;
+      wrapper.dataset.blockId = block.id;
+      wrapper.setAttribute('role', 'button');
+      wrapper.setAttribute('tabindex', '0');
+      wrapper.setAttribute('aria-label', `Blocco ${block.text}`);
+
+      if (state.selectedBlockId === block.id) {
+        wrapper.classList.add('is-selected');
+      }
+
+      const fontClass = block.isMono ? 'font-mono text-[13px] font-semibold' : 'font-sans text-[13px] font-semibold';
+
+      if (block.type === 'terminator') {
+        wrapper.innerHTML = `
+          <div class="w-full max-w-[190px] min-h-[46px] px-6 py-2 rounded-full bg-teal-50 border-2 border-teal-600 text-teal-950 flex items-center justify-center text-center shadow-sm leading-tight ${fontClass}">
+            <span>${escapeHtml(block.text)}</span>
+          </div>
+        `;
+      } else if (block.type === 'io') {
+        wrapper.innerHTML = `
+          <div class="relative w-full max-w-[235px] min-h-[50px] flex items-center justify-center px-7 py-2 text-center leading-tight text-blue-950 ${fontClass}">
+            <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 240 56" preserveAspectRatio="none">
+              <polygon points="22,2 238,2 218,54 2,54" fill="#EFF6FF" stroke="#2563EB" stroke-width="2.2" stroke-linejoin="round" />
+            </svg>
+            <span class="relative z-10">${escapeHtml(block.text)}</span>
+          </div>
+        `;
+      } else if (block.type === 'process') {
+        wrapper.innerHTML = `
+          <div class="w-full max-w-[215px] min-h-[48px] px-5 py-2 rounded-[5px] bg-indigo-50 border-2 border-indigo-600 text-indigo-950 flex items-center justify-center text-center shadow-sm leading-tight ${fontClass}">
+            <span>${escapeHtml(block.text)}</span>
+          </div>
+        `;
+      } else if (block.type === 'decision') {
+        wrapper.innerHTML = `
+          <div class="relative w-full max-w-[245px] min-h-[84px] flex items-center justify-center px-9 py-3 text-center leading-tight text-amber-950 ${fontClass}">
+            <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 250 92" preserveAspectRatio="none">
+              <polygon points="125,2 248,46 125,90 2,46" fill="#FFFBEB" stroke="#D97706" stroke-width="2.2" stroke-linejoin="round" />
+            </svg>
+            <span class="relative z-10 max-w-[155px] break-words">${escapeHtml(block.text)}</span>
+          </div>
+        `;
+      }
+
+      // Eventi Drag & Drop
+      wrapper.addEventListener('dragstart', (e) => {
+        state.draggedBlockId = block.id;
+        state.selectedBlockId = null;
+        wrapper.classList.add('is-dragging');
+        e.dataTransfer.setData('text/plain', block.id);
+        e.dataTransfer.effectAllowed = 'move';
+      });
+
+      wrapper.addEventListener('dragend', () => {
+        state.draggedBlockId = null;
+        wrapper.classList.remove('is-dragging');
+        document.querySelectorAll('.is-dragover').forEach(el => el.classList.remove('is-dragover'));
+      });
+
+      // Click-to-Select (per tablet e LIM)
+      wrapper.addEventListener('click', (e) => {
+        e.stopPropagation();
+        state.selectedBlockId = (state.selectedBlockId === block.id) ? null : block.id;
+        renderWorkspace();
+      });
+
+      return wrapper;
+    }
+
+    /**
+     * LOGICA DI POSIZIONAMENTO / SCAMBIO / RIMOZIONE BLOCCHI
+     */
+    function findSlotOfBlock(exState, blockId) {
+      for (const [slotId, bId] of Object.entries(exState.placements)) {
+        if (bId === blockId) return slotId;
+      }
+      return null;
+    }
+
+    function placeBlockInSlot(blockId, targetSlotId) {
+      const exState = getCurrentExState();
+      const sourceSlotId = findSlotOfBlock(exState, blockId);
+      const existingTargetBlockId = exState.placements[targetSlotId];
+
+      if (sourceSlotId === targetSlotId) {
+        state.selectedBlockId = null;
+        renderWorkspace();
+        return;
+      }
+
+      state.validationResults = null;
+      hideFeedback();
+
+      if (sourceSlotId) {
+        exState.placements[sourceSlotId] = existingTargetBlockId || null;
+        exState.placements[targetSlotId] = blockId;
+      } else {
+        exState.placements[targetSlotId] = blockId;
+      }
+
+      state.selectedBlockId = null;
+      renderWorkspace();
+    }
+
+    function returnBlockToBank(blockId) {
+      const exState = getCurrentExState();
+      const sourceSlotId = findSlotOfBlock(exState, blockId);
+      if (sourceSlotId) {
+        exState.placements[sourceSlotId] = null;
+        state.validationResults = null;
+        hideFeedback();
+      }
+      state.selectedBlockId = null;
+      renderWorkspace();
+    }
+
+    /**
+     * RENDERING DEI 4 TAB E BARRA DI PROGRESSO
+     */
+    function renderTabsAndProgress() {
+      const tabsContainer = document.getElementById('exercise-tabs');
+      tabsContainer.innerHTML = '';
+
+      EXERCISES.forEach((ex, index) => {
+        const isActive = index === state.currentExIndex;
+        const isDone = state.completed[ex.id];
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `text-left p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-2.5 ${
+          isActive
+            ? 'bg-white border-indigo-500 ring-2 ring-indigo-500/15 shadow-soft'
+            : 'bg-white/75 border-slate-200 hover:bg-white hover:border-slate-300'
+        }`;
+
+        btn.innerHTML = `
+          <div class="flex items-center gap-3 min-w-0">
+            <span class="w-8 h-8 rounded-xl flex items-center justify-center text-sm font-bold shrink-0 ${
+              isDone
+                ? 'bg-emerald-100 text-emerald-700'
+                : isActive
+                  ? 'bg-indigo-600 text-white'
+                  : 'bg-slate-100 text-slate-600'
+            }">
+              ${isDone ? '✓' : ex.number}
+            </span>
+            <div class="min-w-0">
+              <div class="text-[11px] font-bold uppercase tracking-wider truncate ${isActive ? 'text-indigo-600' : 'text-slate-400'}">
+                ${ex.shortType}
+              </div>
+              <div class="text-sm font-bold text-slate-900 truncate">
+                ${ex.tabTitle}
+              </div>
+            </div>
+          </div>
+          ${
+            isDone
+              ? '<span class="shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">OK</span>'
+              : ''
+          }
+        `;
+
+        btn.addEventListener('click', () => {
+          if (state.currentExIndex !== index) {
+            state.currentExIndex = index;
+            state.selectedBlockId = null;
+            state.validationResults = null;
+            hideFeedback();
+            renderAll();
+          }
+        });
+
+        tabsContainer.appendChild(btn);
+      });
+
+      const completedCount = Object.values(state.completed).filter(Boolean).length;
+      const total = EXERCISES.length;
+      document.getElementById('progress-text').textContent = `${completedCount} / ${total} completati`;
+      document.getElementById('progress-bar').style.width = `${Math.round((completedCount / total) * 100)}%`;
+    }
+
+    /**
+     * RENDERING INTESTAZIONE ESERCIZIO & PSEUDOCODICE
+     */
+    function renderExerciseHeader() {
+      const ex = getCurrentExercise();
+      document.getElementById('ex-badge').textContent = `Esercizio ${ex.number} • ${ex.shortType}`;
+      document.getElementById('ex-objective').textContent = ex.objective;
+      document.getElementById('ex-title').textContent = ex.title;
+      document.getElementById('ex-description').textContent = ex.description;
+      document.getElementById('pseudocode-content').textContent = ex.pseudocode;
+
+      const pseudoPanel = document.getElementById('pseudocode-panel');
+      const pseudoLabel = document.getElementById('btn-pseudocode-label');
+      if (state.showPseudocode) {
+        pseudoPanel.classList.remove('hidden');
+        pseudoLabel.textContent = 'Nascondi Pseudocodice';
+      } else {
+        pseudoPanel.classList.add('hidden');
+        pseudoLabel.textContent = 'Mostra Pseudocodice';
+      }
+    }
+
+    /**
+     * CREAZIONE DI UNO SLOT NEUTRO DEL FLOWCHART
+     * Tutti gli slot vuoti hanno dimensioni e stile neutro uniforme con il solo numero progressivo
+     * per non rivelare la forma del blocco corretto.
+     */
+    function createSlotElement(slotDef, ex, exState) {
+      const placedBlockId = exState.placements[slotDef.id];
+      const slotEl = document.createElement('div');
+      slotEl.dataset.slotId = slotDef.id;
+
+      slotEl.className = `fc-slot w-full max-w-[245px] min-h-[64px] rounded-xl border-2 border-dashed flex items-center justify-center p-1.5 relative transition-all ${
+        placedBlockId
+          ? 'border-slate-300/80 bg-white/95'
+          : 'border-slate-300 bg-white/75 hover:border-indigo-400 hover:bg-indigo-50/40 cursor-pointer'
+      }`;
+
+      if (state.validationResults && state.validationResults[slotDef.id]) {
+        if (state.validationResults[slotDef.id] === 'correct') {
+          slotEl.classList.add('slot-correct');
+        } else if (state.validationResults[slotDef.id] === 'wrong') {
+          slotEl.classList.add('slot-wrong');
+        }
+      }
+
+      if (placedBlockId) {
+        const block = ex.blocks.find(b => b.id === placedBlockId);
+        if (block) {
+          slotEl.appendChild(createBlockElement(block));
+
+          // Pulsante '×' per rimuovere il blocco e rimandarlo nel banco
+          const removeBtn = document.createElement('button');
+          removeBtn.type = 'button';
+          removeBtn.className = 'remove-btn absolute -top-2.5 -right-2.5 w-6 h-6 rounded-full bg-white border border-slate-300 text-slate-500 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-300 shadow-sm flex items-center justify-center text-xs font-bold z-20';
+          removeBtn.title = 'Rimuovi blocco';
+          removeBtn.setAttribute('aria-label', 'Rimuovi blocco dallo slot');
+          removeBtn.innerHTML = '&times;';
+          removeBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            returnBlockToBank(placedBlockId);
+          });
+          slotEl.appendChild(removeBtn);
+        }
+      } else {
+        slotEl.innerHTML = `
+          <div class="flex items-center gap-2 pointer-events-none select-none">
+            <span class="w-6 h-6 rounded-full bg-slate-100 border border-slate-200 text-slate-500 text-xs font-bold flex items-center justify-center">
+              ${slotDef.number}
+            </span>
+            <span class="text-xs font-medium text-slate-400">Posizione ${slotDef.number}</span>
+          </div>
+        `;
+      }
+
+      // Drag & Drop sullo slot
+      slotEl.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        slotEl.classList.add('is-dragover');
+      });
+
+      slotEl.addEventListener('dragleave', () => {
+        slotEl.classList.remove('is-dragover');
+      });
+
+      slotEl.addEventListener('drop', (e) => {
+        e.preventDefault();
+        slotEl.classList.remove('is-dragover');
+        const blockId = e.dataTransfer.getData('text/plain') || state.draggedBlockId;
+        if (blockId) {
+          placeBlockInSlot(blockId, slotDef.id);
+        }
+      });
+
+      // Click-to-Place sullo slot
+      slotEl.addEventListener('click', () => {
+        if (state.selectedBlockId) {
+          placeBlockInSlot(state.selectedBlockId, slotDef.id);
+        }
+      });
+
+      return slotEl;
+    }
+
+    /**
+     * RENDERING DEL BANCO BLOCCHI E DEL LAYOUT FLOWCHART
+     */
+    function renderWorkspace() {
+      const ex = getCurrentExercise();
+      const exState = getCurrentExState();
+
+      // 1. Render Banco Blocchi
+      const bankEl = document.getElementById('blocks-bank');
+      bankEl.innerHTML = '';
+
+      const placedIds = new Set(Object.values(exState.placements).filter(Boolean));
+      const availableBlockIds = exState.bankOrder.filter(id => !placedIds.has(id));
+
+      document.getElementById('bank-count').textContent =
+        availableBlockIds.length === 1 ? '1 rimasto' : `${availableBlockIds.length} rimasti`;
+
+      if (availableBlockIds.length === 0) {
+        bankEl.innerHTML = `
+          <div class="text-center py-6 px-3">
+            <div class="w-10 h-10 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-2">
+              <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+              </svg>
+            </div>
+            <p class="text-xs font-semibold text-slate-600">Tutti i blocchi sono stati posizionati!</p>
+            <p class="text-[11px] text-slate-400 mt-1">Clicca su <strong>Verifica</strong> per controllare il risultato.</p>
+          </div>
+        `;
+      } else {
+        availableBlockIds.forEach(bId => {
+          const block = ex.blocks.find(b => b.id === bId);
+          if (block) {
+            bankEl.appendChild(createBlockElement(block));
+          }
+        });
+      }
+
+      // 2. Render Layout Slot del Flowchart
+      const slotsLayer = document.getElementById('flowchart-slots-layer');
+      slotsLayer.innerHTML = '';
+
+      if (ex.layoutType === 'sequence') {
+        const container = document.createElement('div');
+        container.className = 'flex flex-col items-center gap-10 py-2';
+        ex.slots.forEach(slotDef => {
+          container.appendChild(createSlotElement(slotDef, ex, exState));
+        });
+        slotsLayer.appendChild(container);
+
+      } else if (ex.layoutType === 'selection') {
+        const container = document.createElement('div');
+        container.className = 'flex flex-col items-center gap-10 py-2 w-full max-w-[600px] mx-auto';
+
+        container.appendChild(createSlotElement(ex.slots[0], ex, exState));
+        container.appendChild(createSlotElement(ex.slots[1], ex, exState));
+        container.appendChild(createSlotElement(ex.slots[2], ex, exState));
+
+        const branchRow = document.createElement('div');
+        branchRow.className = 'grid grid-cols-2 gap-6 sm:gap-12 w-full items-center justify-items-center mt-2';
+        branchRow.appendChild(createSlotElement(ex.slots[3], ex, exState));
+        branchRow.appendChild(createSlotElement(ex.slots[4], ex, exState));
+        container.appendChild(branchRow);
+
+        const endWrap = document.createElement('div');
+        endWrap.className = 'w-full flex justify-center mt-4';
+        endWrap.appendChild(createSlotElement(ex.slots[5], ex, exState));
+        container.appendChild(endWrap);
+
+        slotsLayer.appendChild(container);
+
+      } else if (ex.layoutType === 'while_loop') {
+        // Griglia a 2 colonne con margine destro (pr-12 sm:pr-16) riservato alla freccia di ritorno del ciclo
+        const container = document.createElement('div');
+        container.className = 'grid grid-cols-2 gap-x-8 sm:gap-x-14 gap-y-10 py-2 pr-10 sm:pr-14 w-full max-w-[650px] mx-auto items-center justify-items-center';
+
+        // Riga 1: s1 (INIZIO)
+        container.appendChild(createSlotElement(ex.slots[0], ex, exState));
+        container.appendChild(document.createElement('div'));
+
+        // Riga 2: s2 (Leggi Password)
+        container.appendChild(createSlotElement(ex.slots[1], ex, exState));
+        container.appendChild(document.createElement('div'));
+
+        // Riga 3: s3 (Rombo) | s4 (Stampa "Errata" - ramo SÌ)
+        const s3Wrap = document.createElement('div');
+        s3Wrap.className = 'w-full flex justify-center mt-3';
+        s3Wrap.appendChild(createSlotElement(ex.slots[2], ex, exState));
+        container.appendChild(s3Wrap);
+
+        const s4Wrap = document.createElement('div');
+        s4Wrap.className = 'w-full flex justify-center mt-3';
+        s4Wrap.appendChild(createSlotElement(ex.slots[3], ex, exState));
+        container.appendChild(s4Wrap);
+
+        // Riga 4: s6 (Stampa "Accesso consentito" - ramo NO) | s5 (Leggi Password - corpo ciclo)
+        container.appendChild(createSlotElement(ex.slots[5], ex, exState));
+        container.appendChild(createSlotElement(ex.slots[4], ex, exState));
+
+        // Riga 5: s7 (FINE)
+        container.appendChild(createSlotElement(ex.slots[6], ex, exState));
+        container.appendChild(document.createElement('div'));
+
+        slotsLayer.appendChild(container);
+
+      } else if (ex.layoutType === 'for_loop') {
+        // Griglia a 2 colonne con margine destro (pr-12 sm:pr-16) riservato alla freccia di ritorno del ciclo FOR
+        const container = document.createElement('div');
+        container.className = 'grid grid-cols-2 gap-x-8 sm:gap-x-14 gap-y-10 py-2 pr-10 sm:pr-14 w-full max-w-[650px] mx-auto items-center justify-items-center';
+
+        // Riga 1: s1 (INIZIO)
+        container.appendChild(createSlotElement(ex.slots[0], ex, exState));
+        container.appendChild(document.createElement('div'));
+
+        // Riga 2: s2 (i = 1)
+        container.appendChild(createSlotElement(ex.slots[1], ex, exState));
+        container.appendChild(document.createElement('div'));
+
+        // Riga 3: s3 (i <= 5 ?) | s4 (Stampa i - ramo SÌ)
+        const s3Wrap = document.createElement('div');
+        s3Wrap.className = 'w-full flex justify-center mt-3';
+        s3Wrap.appendChild(createSlotElement(ex.slots[2], ex, exState));
+        container.appendChild(s3Wrap);
+
+        const s4Wrap = document.createElement('div');
+        s4Wrap.className = 'w-full flex justify-center mt-3';
+        s4Wrap.appendChild(createSlotElement(ex.slots[3], ex, exState));
+        container.appendChild(s4Wrap);
+
+        // Riga 4: s6 (FINE - ramo NO) | s5 (i = i + 1 - corpo ciclo)
+        container.appendChild(createSlotElement(ex.slots[5], ex, exState));
+        container.appendChild(createSlotElement(ex.slots[4], ex, exState));
+
+        slotsLayer.appendChild(container);
+      }
+
+      requestAnimationFrame(drawSvgConnectors);
+    }
+
+    /**
+     * DISEGNO DINAMICO DEI CONNETTORI SVG ORTOGONALI
+     */
+    function drawSvgConnectors() {
+      const stage = document.getElementById('flowchart-stage');
+      const layer = document.getElementById('svg-connectors-layer');
+      if (!stage || !layer) return;
+
+      layer.innerHTML = '';
+      const stageRect = stage.getBoundingClientRect();
+      const ex = getCurrentExercise();
+
+      function getBox(slotId) {
+        const el = stage.querySelector(`[data-slot-id="${slotId}"]`);
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return {
+          left: r.left - stageRect.left,
+          right: r.right - stageRect.left,
+          top: r.top - stageRect.top,
+          bottom: r.bottom - stageRect.top,
+          cx: (r.left + r.right) / 2 - stageRect.left,
+          cy: (r.top + r.bottom) / 2 - stageRect.top,
+          width: r.width,
+          height: r.height
+        };
+      }
+
+      function addPath(d, color = '#64748B', marker = 'url(#arrowhead)') {
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', d);
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', color);
+        path.setAttribute('stroke-width', '2.2');
+        path.setAttribute('stroke-linecap', 'round');
+        path.setAttribute('stroke-linejoin', 'round');
+        if (marker) path.setAttribute('marker-end', marker);
+        layer.appendChild(path);
+      }
+
+      function addBadge(x, y, text, isYes) {
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        const bgColor = isYes ? '#ECFDF5' : '#FFF1F2';
+        const borderColor = isYes ? '#10B981' : '#F43F5E';
+        const textColor = isYes ? '#047857' : '#BE123C';
+        const w = 34;
+        const h = 20;
+
+        const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        rect.setAttribute('x', x - w / 2);
+        rect.setAttribute('y', y - h / 2);
+        rect.setAttribute('width', w);
+        rect.setAttribute('height', h);
+        rect.setAttribute('rx', '10');
+        rect.setAttribute('fill', bgColor);
+        rect.setAttribute('stroke', borderColor);
+        rect.setAttribute('stroke-width', '1.5');
+
+        const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        label.setAttribute('x', x);
+        label.setAttribute('y', y + 4);
+        label.setAttribute('text-anchor', 'middle');
+        label.setAttribute('fill', textColor);
+        label.setAttribute('font-size', '11');
+        label.setAttribute('font-weight', '700');
+        label.setAttribute('font-family', 'Inter, sans-serif');
+        label.textContent = text;
+
+        g.appendChild(rect);
+        g.appendChild(label);
+        layer.appendChild(g);
+      }
+
+      const gap = 4;
+
+      if (ex.layoutType === 'sequence') {
+        const ids = ['s1', 's2', 's3', 's4', 's5'];
+        for (let i = 0; i < ids.length - 1; i++) {
+          const a = getBox(ids[i]);
+          const b = getBox(ids[i + 1]);
+          if (a && b) {
+            addPath(`M ${a.cx} ${a.bottom} L ${b.cx} ${b.top - gap}`);
+          }
+        }
+      } else if (ex.layoutType === 'selection') {
+        const s1 = getBox('s1'), s2 = getBox('s2'), s3 = getBox('s3'),
+              s4 = getBox('s4'), s5 = getBox('s5'), s6 = getBox('s6');
+
+        if (s1 && s2 && s3 && s4 && s5 && s6) {
+          addPath(`M ${s1.cx} ${s1.bottom} L ${s2.cx} ${s2.top - gap}`);
+          addPath(`M ${s2.cx} ${s2.bottom} L ${s3.cx} ${s3.top - gap}`);
+
+          const r = 10;
+          // Ramo SÌ (sinistra)
+          addPath(
+            `M ${s3.left} ${s3.cy} L ${s4.cx + r} ${s3.cy} Q ${s4.cx} ${s3.cy} ${s4.cx} ${s3.cy + r} L ${s4.cx} ${s4.top - gap}`,
+            '#059669',
+            'url(#arrowhead-yes)'
+          );
+          addBadge((s3.left + s4.cx) / 2, s3.cy, 'SÌ', true);
+
+          // Ramo NO (destra)
+          addPath(
+            `M ${s3.right} ${s3.cy} L ${s5.cx - r} ${s3.cy} Q ${s5.cx} ${s3.cy} ${s5.cx} ${s3.cy + r} L ${s5.cx} ${s5.top - gap}`,
+            '#E11D48',
+            'url(#arrowhead-no)'
+          );
+          addBadge((s3.right + s5.cx) / 2, s3.cy, 'NO', false);
+
+          // Convergenza ordinata in s6 (FINE)
+          const mergeY = (Math.max(s4.bottom, s5.bottom) + s6.top) / 2;
+          addPath(
+            `M ${s4.cx} ${s4.bottom} L ${s4.cx} ${mergeY - r} Q ${s4.cx} ${mergeY} ${s4.cx + r} ${mergeY} L ${s6.cx} ${mergeY}`,
+            '#64748B',
+            ''
+          );
+          addPath(
+            `M ${s5.cx} ${s5.bottom} L ${s5.cx} ${mergeY - r} Q ${s5.cx} ${mergeY} ${s5.cx - r} ${mergeY} L ${s6.cx} ${mergeY}`,
+            '#64748B',
+            ''
+          );
+          addPath(`M ${s6.cx} ${mergeY} L ${s6.cx} ${s6.top - gap}`);
+        }
+      } else if (ex.layoutType === 'while_loop' || ex.layoutType === 'for_loop') {
+        const s1 = getBox('s1'), s2 = getBox('s2'), s3 = getBox('s3'),
+              s4 = getBox('s4'), s5 = getBox('s5'), s6 = getBox('s6');
+        const s7 = ex.layoutType === 'while_loop' ? getBox('s7') : null;
+
+        if (s1 && s2 && s3 && s4 && s5 && s6) {
+          // s1 -> s2 -> s3
+          addPath(`M ${s1.cx} ${s1.bottom} L ${s2.cx} ${s2.top - gap}`);
+          addPath(`M ${s2.cx} ${s2.bottom} L ${s3.cx} ${s3.top - gap}`);
+
+          // s3 -> s4 (Ramo SÌ verso destra: entra nel corpo del ciclo)
+          addPath(`M ${s3.right} ${s3.cy} L ${s4.left - gap} ${s4.cy}`, '#059669', 'url(#arrowhead-yes)');
+          addBadge((s3.right + s4.left) / 2, s3.cy, 'SÌ', true);
+
+          // s4 -> s5 (secondo passo del corpo del ciclo)
+          addPath(`M ${s4.cx} ${s4.bottom} L ${s5.cx} ${s5.top - gap}`, '#059669', 'url(#arrowhead-yes)');
+
+          // Freccia ortogonale di ritorno (loopback) da s5.right -> canale destro -> sopra s3
+          const loopX = Math.max(s4.right, s5.right) + 26;
+          const loopY = (s2.bottom + s3.top) / 2;
+          const r = 10;
+
+          addPath(
+            `M ${s5.right} ${s5.cy} ` +
+            `L ${loopX - r} ${s5.cy} ` +
+            `Q ${loopX} ${s5.cy} ${loopX} ${s5.cy - r} ` +
+            `L ${loopX} ${loopY + r} ` +
+            `Q ${loopX} ${loopY} ${loopX - r} ${loopY} ` +
+            `L ${s3.cx + gap} ${loopY}`,
+            '#059669',
+            'url(#arrowhead-yes)'
+          );
+
+          // s3 -> s6 (Ramo NO verso il basso: uscita dal ciclo)
+          addPath(`M ${s3.cx} ${s3.bottom} L ${s6.cx} ${s6.top - gap}`, '#E11D48', 'url(#arrowhead-no)');
+          addBadge(s3.cx, (s3.bottom + s6.top) / 2, 'NO', false);
+
+          // Nel ciclo WHILE c'è anche s6 -> s7 (FINE)
+          if (s7) {
+            addPath(`M ${s6.cx} ${s6.bottom} L ${s7.cx} ${s7.top - gap}`);
+          }
+        }
+      }
+    }
+
+    /**
+     * FEEDBACK BANNER
+     */
+    function showFeedback(type, message) {
+      const banner = document.getElementById('feedback-banner');
+      banner.classList.remove(
+        'hidden',
+        'bg-emerald-50', 'text-emerald-800', 'border-emerald-200',
+        'bg-rose-50', 'text-rose-800', 'border-rose-200',
+        'bg-amber-50', 'text-amber-900', 'border-amber-200'
+      );
+
+      if (type === 'success') {
+        banner.classList.add('bg-emerald-50', 'text-emerald-800', 'border-emerald-200');
+      } else if (type === 'error') {
+        banner.classList.add('bg-rose-50', 'text-rose-800', 'border-rose-200');
+      } else {
+        banner.classList.add('bg-amber-50', 'text-amber-900', 'border-amber-200');
+      }
+
+      banner.innerHTML = message;
+      banner.classList.remove('hidden');
+    }
+
+    function hideFeedback() {
+      document.getElementById('feedback-banner').classList.add('hidden');
+    }
+
+    /**
+     * AZIONI DEI PULSANTI DIDATTICI
+     */
+    // 1. VERIFICA
+    document.getElementById('btn-verify').addEventListener('click', () => {
+      const ex = getCurrentExercise();
+      const exState = getCurrentExState();
+      const results = {};
+      let correctCount = 0;
+      let emptyCount = 0;
+
+      ex.slots.forEach(slot => {
+        const placed = exState.placements[slot.id];
+        if (!placed) {
+          emptyCount++;
+          results[slot.id] = 'wrong';
+        } else if (isSlotCorrect(ex, slot, placed)) {
+          correctCount++;
+          results[slot.id] = 'correct';
+        } else {
+          results[slot.id] = 'wrong';
+        }
+      });
+
+      state.validationResults = results;
+      renderWorkspace();
+
+      if (correctCount === ex.slots.length) {
+        state.completed[ex.id] = true;
+        renderTabsAndProgress();
+        const allDone = Object.values(state.completed).every(Boolean);
+        showFeedback(
+          'success',
+          allDone
+            ? '<strong>Ottimo lavoro!</strong> Hai completato correttamente tutti e 4 i flowchart del laboratorio (Sequenza, Selezione, WHILE e FOR)!'
+            : '<strong>Perfetto!</strong> L\'algoritmo è corretto in ogni passaggio. Puoi passare al prossimo esercizio dai tab in alto.'
+        );
+      } else if (emptyCount > 0) {
+        showFeedback(
+          'error',
+          `<strong>Quasi ci siamo!</strong> Hai inserito ${correctCount} blocchi corretti su ${ex.slots.length}, ma ci sono ancora <strong>${emptyCount} slot vuoti</strong> da completare.`
+        );
+      } else {
+        showFeedback(
+          'error',
+          `<strong>Controlla gli slot in rosso:</strong> hai posizionato correttamente ${correctCount} blocchi su ${ex.slots.length}. Riprova o usa il pulsante <em>Suggerimento</em>.`
+        );
+      }
+    });
+
+    // 2. SUGGERIMENTO
+    document.getElementById('btn-hint').addEventListener('click', () => {
+      const ex = getCurrentExercise();
+      const exState = getCurrentExState();
+
+      const targetSlot = ex.slots.find(s => !isSlotCorrect(ex, s, exState.placements[s.id]));
+
+      if (!targetSlot) {
+        showFeedback('success', '<strong>Nessun suggerimento necessario:</strong> tutti i blocchi sono già nella posizione corretta! Clicca su <em>Verifica</em>.');
+        return;
+      }
+
+      showFeedback(
+        'info',
+        `<strong>Suggerimento per la posizione ${targetSlot.number}:</strong> ${escapeHtml(targetSlot.hint)}`
+      );
+
+      const slotEl = document.querySelector(`[data-slot-id="${targetSlot.id}"]`);
+      if (slotEl) {
+        slotEl.classList.remove('slot-hint');
+        void slotEl.offsetWidth;
+        slotEl.classList.add('slot-hint');
+        slotEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setTimeout(() => slotEl.classList.remove('slot-hint'), 2600);
+      }
+    });
+
+    // 3. TOGGLE PSEUDOCODICE
+    document.getElementById('btn-pseudocode').addEventListener('click', () => {
+      state.showPseudocode = !state.showPseudocode;
+      renderExerciseHeader();
+    });
+
+    // 4. AZZERA
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      const ex = getCurrentExercise();
+      const placements = {};
+      ex.slots.forEach(s => placements[s.id] = null);
+      state.exercisesState[ex.id] = {
+        placements,
+        bankOrder: shuffleArray(ex.blocks.map(b => b.id))
+      };
+      state.selectedBlockId = null;
+      state.validationResults = null;
+      hideFeedback();
+      renderWorkspace();
+    });
+
+    /**
+     * DROPZONE SUL BANCO BLOCCHI
+     */
+    const bankEl = document.getElementById('blocks-bank');
+    bankEl.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      bankEl.classList.add('border-indigo-400', 'bg-indigo-50/40');
+    });
+    bankEl.addEventListener('dragleave', () => {
+      bankEl.classList.remove('border-indigo-400', 'bg-indigo-50/40');
+    });
+    bankEl.addEventListener('drop', (e) => {
+      e.preventDefault();
+      bankEl.classList.remove('border-indigo-400', 'bg-indigo-50/40');
+      const blockId = e.dataTransfer.getData('text/plain') || state.draggedBlockId;
+      if (blockId) {
+        returnBlockToBank(blockId);
+      }
+    });
+
+    document.addEventListener('click', () => {
+      if (state.selectedBlockId) {
+        state.selectedBlockId = null;
+        renderWorkspace();
+      }
+    });
+
+    /**
+     * RENDER COMPLETO E GESTIONE RESIZE
+     */
+    function renderAll() {
+      renderTabsAndProgress();
+      renderExerciseHeader();
+      renderWorkspace();
+    }
+
+    window.addEventListener('resize', () => {
+      requestAnimationFrame(drawSvgConnectors);
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initAllExercisesState();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
