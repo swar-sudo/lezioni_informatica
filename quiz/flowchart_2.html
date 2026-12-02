@@ -1805,7 +1805,7 @@
         tabTitle: 'Conteggio Voti Sufficienti',
         structures: ['WHILE', 'FOR', 'IF'],
         title: 'Esercizio 1 — Conteggio Voti Sufficienti',
-        description: "Progetta un algoritmo per calcolare quanti voti sufficienti (almeno 6) sono stati ottenuti in un gruppo di verifiche. Chiedi all'utente quante verifiche vuole inserire (N), assicurandoti tramite un ciclo WHILE che il valore sia valido (maggiore di 0). Leggi poi uno per uno gli N voti con un ciclo FOR e incrementa il contatore suff ogni volta che il voto è sufficiente (voto ≥ 6). Al termine, stampa il numero totale di sufficienze.",
+        description: "Progetta un algoritmo per calcolare quanti voti sufficienti (almeno 6) sono stati ottenuti in un gruppo di verifiche.\nChiedi all'utente quante verifiche vuole inserire (N), assicurandoti tramite un ciclo WHILE che il valore sia valido (maggiore di 0).\nLeggi poi uno per uno gli N voti con un ciclo FOR e incrementa il contatore suff ogni volta che il voto è sufficiente (voto ≥ 6).\nAl termine, stampa il numero totale di sufficienze.",
         pseudocode:
 `INIZIO
   LEGGI N
@@ -1890,7 +1890,7 @@ FINE`,
         tabTitle: 'Somma Pari e Conteggio Dispari',
         structures: ['WHILE', 'FOR', 'IF/ELSE'],
         title: 'Esercizio 2 — Somma Pari e Conteggio Dispari',
-        description: 'Leggi quanti numeri N analizzare (ripeti con WHILE finché N < 1). Inizializza sommaPari = 0, dispari = 0 e i = 1. Con un ciclo FOR finché i <= N, leggi num: se num % 2 == 0 (IF), somma num a sommaPari; altrimenti (ELSE) incrementa dispari. Alla fine stampa sommaPari e dispari.',
+        description: "Progetta un algoritmo per analizzare una sequenza di numeri interi, calcolando la somma di quelli pari e contando quanti sono dispari.\nChiedi all'utente quanti numeri vuole inserire (N), assicurandoti tramite un ciclo WHILE che il valore sia valido (almeno 1).\nLeggi poi uno per uno gli N numeri (num) con un ciclo FOR: se il numero è pari (num % 2 == 0), aggiungilo a sommaPari; altrimenti incrementa il contatore dispari.\nAl termine, stampa i risultati finali di sommaPari e dispari.",
         pseudocode:
 `INIZIO
   LEGGI N
@@ -1982,7 +1982,7 @@ FINE`,
         tabTitle: 'Temperatura Massima',
         structures: ['WHILE', 'FOR', 'IF'],
         title: 'Esercizio 3 — Temperatura Massima',
-        description: 'Trova la temperatura massima tra N rilevazioni (anche negative). Leggi N ripetendo con WHILE finché N <= 0. Leggi la prima temperatura temp, imposta max = temp e i = 2. Con un ciclo FOR finché i <= N, leggi la successiva temp: se temp > max (IF), aggiorna max = temp. Al termine stampa max.',
+        description: "Progetta un algoritmo per individuare la temperatura massima registrata in una serie di misurazioni (anche con valori negativi).\nChiedi all'utente quante temperature vuole inserire (N), assicurandoti tramite un ciclo WHILE che il valore sia valido (almeno 1).\nLeggi la prima temperatura (temp) e impostala come massimo iniziale (max).\nUsa poi un ciclo FOR (da i = 2 fino a N) per leggere le misurazioni successive: se la nuova temperatura supera max (IF), aggiorna max con il nuovo valore. Al termine, stampa la temperatura massima trovata.",
         pseudocode:
 `INIZIO
   LEGGI N
@@ -2071,7 +2071,7 @@ FINE`,
         tabTitle: 'Media Voti Validati e Giudizio',
         structures: ['FOR', 'WHILE', 'IF/ELSE'],
         title: 'Esercizio 4 — Media Voti Validati e Giudizio Finale',
-        description: 'Leggi il numero di voti N (intero positivo), inizializza tot = 0 e i = 1. Nel ciclo FOR finché i <= N, leggi ciascun voto v e usa un ciclo WHILE annidato per rileggere v finché v < 0 o v > 10. Somma il voto valido a tot e incrementa i. Uscito dal FOR, calcola media = tot / N e con un IF/ELSE stampa "Promosso" se media >= 6, altrimenti "Recupero".',
+        description: "Progetta un algoritmo per calcolare la media di una serie di voti e stabilire il giudizio finale, scartando automaticamente eventuali inserimenti non validi.\nChiedi quanti voti elaborare (N) e inizializza somma = 0.\nCon un ciclo FOR (da i = 1 a N), leggi ogni voto assicurandoti tramite un ciclo WHILE annidato che il valore sia valido (compreso tra 1 e 10), poi aggiungilo a somma.\nAl termine del ciclo, calcola media = somma / N e usa una selezione IF/ELSE per verificare se media ≥ 6, stampando il giudizio finale corrispondente.",
         pseudocode:
 `INIZIO
   LEGGI N
